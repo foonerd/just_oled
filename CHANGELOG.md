@@ -4,6 +4,11 @@ All notable changes to Just OLED are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-06
+
+- Two switches for a TFT LCD whose glass is the other way round from its catalogue entry, in the Connection section: *Invert colours*, for a picture that comes out as a negative, and *Swap red and blue*, for colours that are wrong while black and white are right. One controller is sold on glass of either polarity and either colour order (an ST7789 wants its inversion on for an IPS glass and off for the others), and an entry is made for one. Each switch turns what its entry sends; both are off after an update, so every panel is sent what it was. OLEDs ignore them.
+- Reported by Andron66: a 2.4" touch board with an ST7789V showed the `st7789_240x320` pages as a negative.
+
 ## [0.2.4] - 2026-11-22
 
 - The standby clock is as large as the panel allows. It was fitted by its type's cell, which is far taller than the figures in it (the 24-pixel face's figures cover 17 of its 30 rows), so a 128x64 panel showed the time 17 rows tall with rows to spare above and below. It is now fitted and placed by the figures themselves, between the address row and the date: 34 rows on a 128x64 and a 256x64 panel, 24 on a 96x64, and 24 of a strip's 32 rows where 12 were. The address, the connection mark and the date stay where they were. A time with seconds or with am or pm is wider and takes the next size down: 24 rows on the 128-pixel-wide panels, where 17 were.
