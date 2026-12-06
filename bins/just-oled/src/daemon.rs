@@ -86,6 +86,7 @@ impl Panel {
         let mut oled = Oled::open(settings.entry, &settings.wiring)
             .map_err(|e| format!("{}: {e}", settings.entry.id))?;
         let in_software = oled.orient(settings.rotate);
+        oled.glass(settings.glass);
         oled.init()
             .map_err(|e| format!("{} init: {e}", settings.entry.id))?;
         let canvas = oled.canvas().with_rotate(in_software);
@@ -641,7 +642,7 @@ mod tests {
     use super::*;
     use justoled::canvas::Rotate;
     use justoled::catalog;
-    use justoled::oled::Wiring;
+    use justoled::oled::{Glass, Wiring};
 
     fn settings() -> Settings {
         Settings {
@@ -652,6 +653,7 @@ mod tests {
                 reset: None,
             },
             rotate: Default::default(),
+            glass: Default::default(),
             look: Default::default(),
             show_lifecycle: true,
             text_boot: vec!["Volumio".into(), "booting...".into()],
@@ -823,6 +825,19 @@ mod tests {
         };
         assert!(tft(Rotate::Normal).needs_reopen(&tft(Rotate::Quarter)));
         assert!(!tft(Rotate::Half).needs_reopen(&tft(Rotate::Half)));
+        // A TFT is told its glass at its start too; an OLED has none to tell.
+        let inverted = Glass {
+            invert: true,
+            swap: false,
+        };
+        assert!(tft(Rotate::Half).needs_reopen(&Settings {
+            glass: inverted,
+            ..tft(Rotate::Half)
+        }));
+        assert!(!settings().needs_reopen(&Settings {
+            glass: inverted,
+            ..settings()
+        }));
         assert_eq!(tft(Rotate::Normal).size(), (240, 320));
         assert_eq!(tft(Rotate::Quarter).size(), (320, 240));
         assert!(

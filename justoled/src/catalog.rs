@@ -463,7 +463,7 @@ pub const ENTRIES: &[Entry] = &[
         buses: SPI,
         i2c_addresses: NONE,
         verified: Verified::Bench,
-        note: "2.0\" IPS modules: Waveshare 2inch LCD Module (ST7789V, seen on the bench at every turn), Adafruit 4311, Pimoroni Display HAT Mini (CE1, DC 9, backlight 13). The whole 240x320 RAM.",
+        note: "2.0\" IPS modules: Waveshare 2inch LCD Module (ST7789V, seen on the bench at every turn), Adafruit 4311, Pimoroni Display HAT Mini (CE1, DC 9, backlight 13). The whole 240x320 RAM. The 2.4\" touch boards sold with this controller have shown a negative: Invert colours turns it.",
     },
     Entry {
         id: "st7789_240x240",
@@ -503,7 +503,7 @@ pub const ENTRIES: &[Entry] = &[
         buses: SPI,
         i2c_addresses: NONE,
         verified: Verified::Described,
-        note: "1.8\" TFT modules: Waveshare 1.8inch LCD Module, Adafruit 358, the common red-tab boards. Colour order differs between boards; a swapped red and blue means the other order.",
+        note: "1.8\" TFT modules: Waveshare 1.8inch LCD Module, Adafruit 358, the common red-tab boards. Colour order differs between boards: Swap red and blue is for the other.",
     },
     Entry {
         id: "st7735_80x160",

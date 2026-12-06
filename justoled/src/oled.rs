@@ -52,6 +52,14 @@ impl Wiring {
     }
 }
 
+/// Where a TFT's glass is the other way round from its catalogue entry.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Glass {
+    pub invert: bool,
+    /// Red and blue.
+    pub swap: bool,
+}
+
 /// The consumer name the GPIO lines are requested under.
 const CONSUMER: &str = "just-oled";
 
@@ -227,6 +235,7 @@ pub struct Oled {
     link: Link,
     /// The turn a TFT makes in its controller; `Normal` on an OLED.
     rotate: Rotate,
+    glass: Glass,
 }
 
 impl std::fmt::Debug for Oled {
@@ -259,6 +268,7 @@ impl Oled {
             entry,
             link,
             rotate: Rotate::Normal,
+            glass: Glass::default(),
         })
     }
 
@@ -277,6 +287,11 @@ impl Oled {
         } else {
             rotate.in_software()
         }
+    }
+
+    /// A TFT's glass as the settings describe it. Call before `init`.
+    pub fn glass(&mut self, glass: Glass) {
+        self.glass = glass;
     }
 
     /// The frame's size as the panel shows it, after the controller's turn.
@@ -311,7 +326,7 @@ impl Oled {
             Family::Sh1106 => sh1106::init(&self.link, self.entry)?,
             Family::Sh1107 => sh1107::init(&self.link, self.entry)?,
             Family::Grey => grey::init(&self.link, self.entry)?,
-            Family::Tft => tft::init(&self.link, self.entry, self.rotate)?,
+            Family::Tft => tft::init(&self.link, self.entry, self.rotate, self.glass)?,
             Family::None => return Err(not_driven(self.entry.controller)),
         }
         let blank = self.canvas();
@@ -1124,6 +1139,14 @@ mod tft {
         }
     }
 
+    /// The MADCTL byte and the inversion command for a glass.
+    pub(super) fn colours(entry: &Entry, rotate: Rotate, glass: Glass) -> (u8, u8) {
+        let (madctl, _, _) = placement(entry, rotate);
+        let swap = if glass.swap { BGR } else { 0 };
+        let invert = geometry(entry).invert != glass.invert;
+        (madctl ^ swap, if invert { INVON } else { INVOFF })
+    }
+
     fn cmd(link: &Link, command: u8, args: &[u8]) -> io::Result<()> {
         link.command(&[command])?;
         if !args.is_empty() {
@@ -1132,9 +1155,8 @@ mod tft {
         Ok(())
     }
 
-    pub fn init(link: &Link, entry: &Entry, rotate: Rotate) -> io::Result<()> {
-        let g = geometry(entry);
-        let (madctl, _, _) = placement(entry, rotate);
+    pub fn init(link: &Link, entry: &Entry, rotate: Rotate, glass: Glass) -> io::Result<()> {
+        let (madctl, inversion) = colours(entry, rotate, glass);
         cmd(link, SWRESET, &[])?;
         sleep(Duration::from_millis(150));
         cmd(link, SLPOUT, &[])?;
@@ -1234,7 +1256,7 @@ mod tft {
             _ => return Err(not_driven(entry.controller)),
         }
         cmd(link, MADCTL, &[madctl])?;
-        cmd(link, if g.invert { INVON } else { INVOFF }, &[])?;
+        cmd(link, inversion, &[])?;
         cmd(link, NORON, &[])
     }
 
@@ -1418,6 +1440,52 @@ mod tests {
         assert!(e.controller.is_tft() && e.format() == Format::Rgb565);
         assert_eq!(spi_settings(Controller::St7789).1, 40_000_000);
         assert_eq!(spi_settings(Controller::St7735).1, 15_000_000);
+    }
+
+    #[test]
+    fn a_tft_glass_can_be_the_other_way_round_from_its_entry() {
+        use tft::colours;
+        const INVOFF: u8 = 0x20;
+        const INVON: u8 = 0x21;
+        let as_listed = Glass::default();
+        let invert = Glass {
+            invert: true,
+            swap: false,
+        };
+        let swap = Glass {
+            invert: false,
+            swap: true,
+        };
+        // An IPS ST7789 is sent inverted and RGB; a TN glass on the same
+        // controller wants neither changed but the inversion.
+        let e = catalog::find("st7789_240x320").unwrap();
+        assert_eq!(colours(e, Rotate::Normal, as_listed), (0x00, INVON));
+        assert_eq!(colours(e, Rotate::Normal, invert), (0x00, INVOFF));
+        assert_eq!(colours(e, Rotate::Quarter, swap), (0x68, INVON));
+        // The ILI9341 is listed BGR and not inverted: each switch turns that.
+        let e = catalog::find("ili9341_240x320").unwrap();
+        assert_eq!(colours(e, Rotate::Normal, as_listed), (0x48, INVOFF));
+        assert_eq!(colours(e, Rotate::Normal, invert), (0x48, INVON));
+        assert_eq!(colours(e, Rotate::Normal, swap), (0x40, INVOFF));
+        // Off, every TFT is sent what it was; neither switch moves the
+        // window or the turn.
+        let turns = [
+            Rotate::Normal,
+            Rotate::Quarter,
+            Rotate::Half,
+            Rotate::ThreeQuarter,
+        ];
+        for e in catalog::ENTRIES.iter().filter(|e| e.controller.is_tft()) {
+            let id = e.id;
+            let inverted = id.starts_with("st7789") || id == "st7735_80x160";
+            for rotate in turns {
+                let (listed, inversion) = colours(e, rotate, as_listed);
+                assert_eq!(listed, tft::placement(e, rotate).0, "{id}");
+                assert_eq!(inversion, if inverted { INVON } else { INVOFF }, "{id}");
+                assert_eq!(colours(e, rotate, swap).0 ^ listed, 0x08, "{id}");
+                assert_eq!(colours(e, rotate, invert).0, listed, "{id}");
+            }
+        }
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::fmt;
 use justoled::canvas::{Colour, Rotate};
 use justoled::catalog::{self, Entry};
 use justoled::json::Store;
-use justoled::oled::Wiring;
+use justoled::oled::{Glass, Wiring};
 
 use crate::meter::GAIN_DB_RANGE;
 use crate::pages::{
@@ -22,6 +22,7 @@ pub struct Settings {
     pub entry: &'static Entry,
     pub wiring: Wiring,
     pub rotate: Rotate,
+    pub glass: Glass,
     /// The face: what the playing and standby pages show.
     pub look: Look,
     /// Whether the boot, ready, pause and farewell texts are shown.
@@ -116,6 +117,10 @@ impl Settings {
             }
         };
         let rotate = Rotate::from_degrees(store.number("rotate").unwrap_or(0.0) as i64);
+        let glass = Glass {
+            invert: store.boolean("tft_invert").unwrap_or(false),
+            swap: store.boolean("tft_swap").unwrap_or(false),
+        };
         let text = |key: &str, default: &str| -> Vec<String> {
             let t = store.string(key).unwrap_or_else(|| default.to_string());
             t.split('|').map(|s| s.trim().to_string()).collect()
@@ -168,6 +173,7 @@ impl Settings {
             entry,
             wiring,
             rotate,
+            glass,
             look,
             show_lifecycle: store.boolean("show_lifecycle").unwrap_or(true),
             text_boot: text("text_boot", "Volumio|booting..."),
@@ -198,12 +204,13 @@ impl Settings {
     }
 
     /// Whether `other` needs the panel opened anew: another panel or
-    /// another wiring, or another turn on a TFT, whose controller is told
-    /// the turn at its start.
+    /// another wiring, or another turn or glass on a TFT, whose
+    /// controller is told both at its start.
     pub fn needs_reopen(&self, other: &Settings) -> bool {
         !std::ptr::eq(self.entry, other.entry)
             || self.wiring != other.wiring
-            || (self.entry.controller.is_tft() && self.rotate != other.rotate)
+            || (self.entry.controller.is_tft()
+                && (self.rotate != other.rotate || self.glass != other.glass))
     }
 
     /// The frame's size as the pages see it: a TFT's sides swap on a
@@ -274,6 +281,7 @@ mod tests {
             }
         );
         assert_eq!(s.rotate, Rotate::Half);
+        assert_eq!(s.glass, Glass::default(), "a store without the switches");
         // Face and standby defaults: the spectrum with everything, the clock,
         // dark after half an hour, 24-hour, address shown.
         assert_eq!(s.look, Look::default());
@@ -308,8 +316,16 @@ mod tests {
             ("colour_title", "\"#ff8000\""),
             ("colour_bar_low", "\"nonsense\""),
             ("meter_wide", "true"),
+            ("tft_invert", "true"),
         ]);
         let s = Settings::parse(&text).expect("parses");
+        assert_eq!(
+            s.glass,
+            Glass {
+                invert: true,
+                swap: false
+            }
+        );
         assert_eq!(
             s.look,
             Look {

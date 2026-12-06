@@ -49,11 +49,13 @@ test('a section saves the keys UIConfig.json declares for it, by their shape', (
 
 test('saving the connection writes the preset\'s pins over the form\'s', () => {
     const { p, store } = plugin();
-    p.saveConnection({ connection: { value: 'spi_pirate' }, panel: { value: 'st7789_240x240' }, gpio_dc: 24, rotate: { value: '90' } });
+    p.saveConnection({ connection: { value: 'spi_pirate' }, panel: { value: 'st7789_240x240' }, gpio_dc: 24, rotate: { value: '90' }, tft_invert: true });
     assert.equal(store.connection, 'spi_pirate');
     assert.equal(store.panel, 'st7789_240x240');
     assert.deepEqual([store.spi_cs, store.gpio_dc, store.gpio_reset, store.gpio_bl], [1, 9, -1, 13]);
     assert.equal(store.rotate, '90');
+    assert.equal(store.tft_invert, true);
+    assert.equal(store.tft_swap, undefined, 'a switch the form did not send is left alone');
 });
 
 test('a daemon not seen before is asked about, the same one is left alone', () => {

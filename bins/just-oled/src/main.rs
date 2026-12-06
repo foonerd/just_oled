@@ -190,6 +190,7 @@ fn show_test(config: &str, hold: u64) -> Result<(), String> {
     let mut oled =
         Oled::open(s.entry, &s.wiring).map_err(|e| format!("open {}: {e}", s.entry.id))?;
     let in_software = oled.orient(s.rotate);
+    oled.glass(s.glass);
     oled.init()
         .map_err(|e| format!("init {}: {e}", s.entry.id))?;
     let mut canvas = oled.canvas().with_rotate(in_software);
